@@ -21,12 +21,28 @@ jobs:
       - name: Pub get
         run: flutter pub get
 
-      - name: Build unsigned IPA
+      - name: Build (archive)
         run: flutter build ipa --no-codesign --release
+
+      - name: Ensure unsigned IPA exists
+        run: |
+          if ls build/ios/ipa/*.ipa >/dev/null 2>&1; then
+            echo "flutter exported ipa directly."
+          else
+            APP=$(find build/ios/archive -path "*Applications*" -name "*.app" 2>/dev/null | head -n 1)
+            if [ -z "$APP" ]; then
+              APP=$(find build -name "*.app" 2>/dev/null | head -n 1)
+            fi
+            echo "Packing unsigned ipa from: $APP"
+            mkdir -p pack/Payload build/ios/ipa
+            cp -R "$APP" pack/Payload/
+            ( cd pack && zip -qry ../build/ios/ipa/yunmeng_xiantu_unsigned.ipa Payload )
+          fi
+          ls -la build/ios/ipa/
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: yunmeng-xiantu-ipa
           path: build/ios/ipa/*.ipa
-          retention-days: 90
+          if-no-files-found: error
